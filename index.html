@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <title>Giám Sát Cân Kiểm Tra - Phòng Điều Khiển</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: 'Segoe UI', sans-serif; background: #e2e8f0; color: #0f172a; margin: 0; padding: 12px 16px; }
+    .header { display: flex; justify-content: space-between; align-items: center; background: #fff; padding: 10px 18px; border-radius: 10px; box-shadow: 0 2px 6px rgba(0,0,0,0.08); margin-bottom: 12px; gap: 12px; }
+    .header h1 { margin: 0; font-size: clamp(16px, 1.4vw, 21px); color: #0f172a; white-space: nowrap; }
+    .status { font-size: 13px; font-weight: 700; color: #0369a1; white-space: nowrap; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .card { background: #fff; border-radius: 12px; padding: 14px 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); min-width: 0; }
+    .line-title { font-size: 22px; font-weight: 800; border-bottom: 2px solid #e2e8f0; padding-bottom: 6px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+
+    /* Khung trên: Chỉ giữ TRUNG BÌNH 10 BAO GẦN NHẤT | Mã lệnh */
+    .top-weight-box {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      align-items: center;
+      background: #f0f9ff;
+      padding: 8px 16px;
+      border-radius: 8px;
+      border: 1.5px solid #38bdf8;
+      margin-bottom: 12px;
+      gap: 14px;
+    }
+    .avg-main {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      flex-wrap: nowrap;
+    }
+    .avg-label {
+      font-size: clamp(12px, 1.05vw, 15px);
+      font-weight: 800;
+      color: #0369a1;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      white-space: nowrap;
+    }
+    .avg-val {
+      font-size: clamp(26px, 2.3vw, 34px);
+      font-weight: 900;
+      color: #0c4a6e;
+      line-height: 1.1;
+      white-space: nowrap;
+    }
+    .last-meta {
+      text-align: right;
+      font-size: 14.5px;
+      color: #334155;
+      font-weight: 700;
+      white-space: nowrap;
+      padding-left: 14px;
+      border-left: 1.5px solid #bae6fd;
+    }
+
+    /* Bảng tổng hợp 2 ca + Tổng ngày từng line */
+    table.shift-tbl { width: 100%; border-collapse: collapse; margin-bottom: 12px; table-layout: fixed; border: 1.5px solid #cbd5e1; }
+    table.shift-tbl th, table.shift-tbl td { border: 1px solid #cbd5e1; text-align: center; padding: 10px 4px; overflow: hidden; }
+    table.shift-tbl col.col-type { width: 48px; }
+    table.shift-tbl th { font-size: clamp(11px, 0.95vw, 14px); font-weight: 800; padding: 8px 2px; white-space: nowrap; }
+    .th-type { background: #e2e8f0; color: #0f172a; font-size: 11px !important; }
+    .th-ca1 { background: #dbeafe; color: #1e3a8a; }
+    .th-ca2 { background: #dcfce7; color: #14532d; }
+    .th-day { background: #fef3c7; color: #78350f; }
+
+    .td-type { background: #f8fafc; font-size: 14px; font-weight: 800; padding: 6px 2px !important; }
+    .td-type-tot { background: #f1f5f9; font-size: 13px; font-weight: 800; color: #0f172a; padding: 6px 2px !important; }
+
+    .kg-val { display: block; font-size: clamp(14px, 1.35vw, 21px); font-weight: 800; line-height: 1.25; white-space: nowrap; letter-spacing: -0.3px; }
+    .kg-tot { display: block; font-size: clamp(15px, 1.45vw, 23px); font-weight: 800; line-height: 1.25; white-space: nowrap; letter-spacing: -0.3px; }
+    .bag-val { display: block; font-size: 12.5px; font-weight: 700; color: #64748b; margin-top: 3px; white-space: nowrap; }
+
+    .c20 { color: #0369a1; }
+    .c25 { color: #15803d; }
+    .ctot-ca { color: #0f172a; background: #f8fafc; }
+    .ctot-day { color: #b45309; background: #fffbeb; }
+
+    /* Bảng lịch sử 8 bao gần nhất */
+    .log-header { font-size: 12px; font-weight: 800; color: #64748b; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.4px; }
+    table.log-tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    table.log-tbl th, table.log-tbl td { border-bottom: 1px solid #e2e8f0; padding: 4px 10px; text-align: left; }
+    table.log-tbl th { background: #f8fafc; color: #475569; font-size: 12.5px; }
+
+    /* Khung TỔNG 2 LINE đặt dưới ở giữa (3 ô) */
+    .summary-wrap { display: flex; justify-content: center; margin-top: 12px; }
+    .summary-card {
+      background: #ffffff;
+      border: 2px solid #0284c7;
+      border-radius: 12px;
+      padding: 12px 22px;
+      box-shadow: 0 4px 12px rgba(2, 132, 199, 0.14);
+      width: 100%;
+      max-width: 980px;
+    }
+    .summary-title {
+      text-align: center;
+      font-size: clamp(15px, 1.3vw, 19px);
+      font-weight: 800;
+      color: #0f172a;
+      margin-bottom: 10px;
+      letter-spacing: 0.3px;
+    }
+    .summary-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1.35fr;
+      gap: 14px;
+      align-items: stretch;
+    }
+    .sum-box {
+      border-radius: 10px;
+      padding: 10px 10px;
+      text-align: center;
+      border: 1.5px solid #cbd5e1;
+      background: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .sum-box.ca1 { background: #eff6ff; border-color: #93c5fd; }
+    .sum-box.ca2 { background: #f0fdf4; border-color: #86efac; }
+    .sum-box.day { background: #fffbeb; border: 2px solid #f59e0b; }
+
+    .sum-lbl { font-size: 12.5px; font-weight: 800; color: #334155; text-transform: uppercase; margin-bottom: 4px; white-space: nowrap; }
+    .sum-kg { font-size: clamp(18px, 1.7vw, 26px); font-weight: 900; color: #0f172a; white-space: nowrap; line-height: 1.2; }
+    .sum-sub { font-size: 13px; font-weight: 700; color: #475569; margin-top: 3px; white-space: nowrap; }
+
+    .sum-box.day .sum-lbl { font-size: 14px; color: #92400e; }
+    .sum-box.day .sum-kg { font-size: clamp(22px, 2.2vw, 34px); color: #b45309; }
+    .sum-box.day .sum-sub { font-size: 14px; color: #78350f; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>GIÁM SÁT CÂN KIỂM TRA (CA 1: 06H-14H | CA 2: 14H-22H) - <span id="today-lbl">--/--/----</span></h1>
+    <div class="status" id="sync-status">Đang tải dữ liệu live...</div>
+  </div>
+
+  <div class="grid">
+    <!-- LINE B -->
+    <div class="card">
+      <div class="line-title">
+        <span>LINE B</span>
+        <span id="time-B" style="font-size:14px;color:#475569;font-weight:600;">--:--:--</span>
+      </div>
+      <div class="top-weight-box">
+        <div class="avg-main">
+          <span class="avg-label">Trung bình 10 bao gần nhất</span>
+          <span class="avg-val" id="avg-B">--.-- kg</span>
+        </div>
+        <div class="last-meta" id="meta-B">Mã lệnh: ---</div>
+      </div>
+      <div id="stat-B">Đang chờ dữ liệu...</div>
+      <div class="log-header">8 bao gần nhất</div>
+      <table class="log-tbl">
+        <thead><tr><th>Giờ</th><th>Mã lệnh</th><th>Khối lượng</th></tr></thead>
+        <tbody id="tbl-B"></tbody>
+      </table>
+    </div>
+
+    <!-- LINE A -->
+    <div class="card">
+      <div class="line-title">
+        <span>LINE A</span>
+        <span id="time-A" style="font-size:14px;color:#475569;font-weight:600;">--:--:--</span>
+      </div>
+      <div class="top-weight-box">
+        <div class="avg-main">
+          <span class="avg-label">Trung bình 10 bao gần nhất</span>
+          <span class="avg-val" id="avg-A">--.-- kg</span>
+        </div>
+        <div class="last-meta" id="meta-A">Mã lệnh: ---</div>
+      </div>
+      <div id="stat-A">Đang chờ dữ liệu...</div>
+      <div class="log-header">8 bao gần nhất</div>
+      <table class="log-tbl">
+        <thead><tr><th>Giờ</th><th>Mã lệnh</th><th>Khối lượng</th></tr></thead>
+        <tbody id="tbl-A"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- KHUNG TỔNG 2 LINE ĐẶT DƯỚI Ở GIỮA (3 Ô) -->
+  <div class="summary-wrap">
+    <div class="summary-card">
+      <div class="summary-title">TỔNG HỢP SẢN LƯỢNG 2 LINE (LINE B + LINE A)</div>
+      <div class="summary-grid">
+        <div class="sum-box ca1">
+          <div class="sum-lbl">Ca 1 (06h-14h)</div>
+          <div class="sum-kg" id="tot2-ca1-kg">0.00 kg</div>
+          <div class="sum-sub" id="tot2-ca1-bag">(0 bao)</div>
+        </div>
+        <div class="sum-box ca2">
+          <div class="sum-lbl">Ca 2 (14h-22h)</div>
+          <div class="sum-kg" id="tot2-ca2-kg">0.00 kg</div>
+          <div class="sum-sub" id="tot2-ca2-bag">(0 bao)</div>
+        </div>
+        <div class="sum-box day">
+          <div class="sum-lbl">Tổng cả ngày</div>
+          <div class="sum-kg" id="tot2-day-kg">0.00 kg</div>
+          <div class="sum-sub" id="tot2-day-bag">(0 bao)</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const REPO = "tqv1991-code/checkweigher-data";
+    const LIVE_URL = `https://raw.githubusercontent.com/${REPO}/main/checkweigher_live.json`;
+
+    function fmtKg(val) {
+      return Number(val || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " kg";
+    }
+
+    function emptyBucket() {
+      return { c20: 0, k20: 0, c25: 0, k25: 0, ctot: 0, ktot: 0 };
+    }
+
+    function renderLine(lineKey, d) {
+      if (!d) return emptyBucket();
+
+      const ca1 = d.ca1 || emptyBucket();
+      const ca2 = d.ca2 || emptyBucket();
+      const day = d.day || emptyBucket();
+      const recent = Array.isArray(d.recent) ? d.recent : [];
+
+      document.getElementById(`time-${lineKey}`).innerText = `Cập nhật: ${d.last_time || "--:--:--"}`;
+      document.getElementById(`meta-${lineKey}`).innerText = `Mã lệnh: ${d.last_job || "---"}`;
+
+      let avgText = "--.-- kg";
+      if (typeof d.avg10 === "number" && d.avg10 > 0) {
+        avgText = `${d.avg10.toFixed(2)} kg`;
+      } else if (recent.length > 0) {
+        const calc = recent.reduce((s, r) => s + Number(r.kg || 0), 0) / recent.length;
+        avgText = `${calc.toFixed(2)} kg`;
+      }
+      document.getElementById(`avg-${lineKey}`).innerText = avgText;
+
+      document.getElementById(`stat-${lineKey}`).innerHTML = `
+        <table class="shift-tbl">
+          <colgroup>
+            <col class="col-type"><col><col><col>
+          </colgroup>
+          <thead>
+            <tr>
+              <th class="th-type">LOẠI</th>
+              <th class="th-ca1">CA 1 (06h-14h)</th>
+              <th class="th-ca2">CA 2 (14h-22h)</th>
+              <th class="th-day">TỔNG NGÀY</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="td-type c20">20kg</td>
+              <td><span class="kg-val c20">${fmtKg(ca1.k20)}</span><span class="bag-val">(${ca1.c20} bao)</span></td>
+              <td><span class="kg-val c20">${fmtKg(ca2.k20)}</span><span class="bag-val">(${ca2.c20} bao)</span></td>
+              <td><span class="kg-val c20">${fmtKg(day.k20)}</span><span class="bag-val">(${day.c20} bao)</span></td>
+            </tr>
+            <tr>
+              <td class="td-type c25">25kg</td>
+              <td><span class="kg-val c25">${fmtKg(ca1.k25)}</span><span class="bag-val">(${ca1.c25} bao)</span></td>
+              <td><span class="kg-val c25">${fmtKg(ca2.k25)}</span><span class="bag-val">(${ca2.c25} bao)</span></td>
+              <td><span class="kg-val c25">${fmtKg(day.k25)}</span><span class="bag-val">(${day.c25} bao)</span></td>
+            </tr>
+            <tr>
+              <td class="td-type-tot">TỔNG</td>
+              <td class="ctot-ca"><span class="kg-tot">${fmtKg(ca1.ktot)}</span><span class="bag-val">(${ca1.ctot} bao)</span></td>
+              <td class="ctot-ca"><span class="kg-tot">${fmtKg(ca2.ktot)}</span><span class="bag-val">(${ca2.ctot} bao)</span></td>
+              <td class="ctot-day"><span class="kg-tot">${fmtKg(day.ktot)}</span><span class="bag-val">(${day.ctot} bao)</span></td>
+            </tr>
+          </tbody>
+        </table>
+      `;
+
+      const displayRows = recent.slice(-8).reverse();
+      document.getElementById(`tbl-${lineKey}`).innerHTML = displayRows.map(r =>
+        `<tr><td>${r.gio}</td><td>${r.lenh}</td><td><b>${Number(r.kg).toFixed(2)} kg</b></td></tr>`
+      ).join("");
+
+      return { ca1, ca2, day };
+    }
+
+    async function refreshAll() {
+      try {
+        const res = await fetch(`${LIVE_URL}?t=${Date.now()}`, { cache: "no-store" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+
+        document.getElementById("today-lbl").innerText = data.date || "";
+        const resB = renderLine("B", data.lines && data.lines["Line B"]);
+        const resA = renderLine("A", data.lines && data.lines["Line A"]);
+
+        const ca1Kg = resB.ca1.ktot + resA.ca1.ktot;
+        const ca1Bag = resB.ca1.ctot + resA.ca1.ctot;
+        const ca2Kg = resB.ca2.ktot + resA.ca2.ktot;
+        const ca2Bag = resB.ca2.ctot + resA.ca2.ctot;
+        const dayKg = resB.day.ktot + resA.day.ktot;
+        const dayBag = resB.day.ctot + resA.day.ctot;
+
+        document.getElementById("tot2-ca1-kg").innerText = fmtKg(ca1Kg);
+        document.getElementById("tot2-ca1-bag").innerText = `(${ca1Bag} bao)`;
+        document.getElementById("tot2-ca2-kg").innerText = fmtKg(ca2Kg);
+        document.getElementById("tot2-ca2-bag").innerText = `(${ca2Bag} bao)`;
+        document.getElementById("tot2-day-kg").innerText = fmtKg(dayKg);
+        document.getElementById("tot2-day-bag").innerText = `(${dayBag} bao)`;
+
+        const nowStr = new Date().toLocaleTimeString("vi-VN");
+        document.getElementById("sync-status").innerText = `Live (10s) • PC gửi: ${data.updated_at || "--:--:--"} • Tải: ${nowStr}`;
+      } catch (e) {
+        document.getElementById("sync-status").innerText = `Đang chờ kết nối checkweigher_live.json...`;
+      }
+    }
+
+    refreshAll();
+    setInterval(refreshAll, 10000);
+  </script>
+</body>
+</html>
